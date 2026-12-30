@@ -1,0 +1,52 @@
+name: RunnerLab project testing
+run-name: RunnerLab ${{ inputs.session_id }} (${{ inputs.os }})
+on:
+  workflow_dispatch:
+    inputs:
+      session_id:
+        description: Unique controller session ID
+        required: true
+        type: string
+      os:
+        description: Test platform
+        type: choice
+        options: [macos-latest, windows-latest, ubuntu-latest]
+        default: macos-latest
+      minutes:
+        description: Maximum job duration in minutes
+        type: choice
+        options: ['15', '30', '60']
+        default: '15'
+      debug:
+        description: Open SSH debugging for this project (requires GitHub SSH key)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  project-test:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: ${{ fromJSON(inputs.minutes) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Run project checks
+        run: python tasks/project_task.py
+      - name: Debug this project's checks over SSH
+        if: ${{ !cancelled() && inputs.debug }}
+        uses: owenthereal/action-upterm@v2
+        with:
+          limit-access-to-actor: true
+          wait-timeout-minutes: 5
+      - name: Save project reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: project-report
+          path: reports/
+          if-no-files-found: warn
+          retention-days: 3
